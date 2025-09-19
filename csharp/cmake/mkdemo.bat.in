@@ -1,0 +1,151 @@
+@ECHO OFF
+Setlocal EnableDelayedExpansion
+
+if ["%2%"] == [""] (
+  echo. Usage:
+  echo.
+  echo. mkdemo.bat  ^(vc10^|vc11^|vc12^|vc14^)  ^(win32^|win64^)  [Debug^|Release]
+  echo.
+  echo.   vcN             Visual Studio version:
+  echo.                     vc10 for VS2010
+  echo.                     vc11 for VS2012
+  echo.                     vc12 for VS2013
+  echo.                     vc14 for VS2015
+  echo.   winNN           Target OS architecture ^(win32 or win64^)
+  echo.   Debug^|Release  Solution configuration ^(Release by default^)
+  echo.
+  goto end
+)
+
+call env.bat %1 %2 %3
+
+if exist Demo (
+  rmdir Demo /S /Q
+)
+xcopy "@CMAKE_SOURCE_DIR@\MakeDemo" Demo /S /I /Y
+copy "@CMAKE_BINARY_DIR@\MakeDemo\CMakeLists.txt" Demo\CMakeLists.txt /Y
+copy "@CMAKE_SOURCE_DIR@\TKDEJT\cam.jt" Demo\cam.jt /Y
+
+rem Copy cmake files
+echo Copy files from: "cmake" directory
+mkdir Demo\cmake
+for /D %%i in (
+ AssemblyInfo.cs.in
+ ) do (
+  copy "@CMAKE_SOURCE_DIR@\cmake\%%i" Demo\cmake\%%i /Y
+)
+
+rem Copy CSharpTest applications source and resources
+echo Copy files from: "CSharpTest" directory
+xcopy "@CMAKE_SOURCE_DIR@\CSharpTest\res" Demo\src\CSharpTest\res /S /I /Y
+copy "@CMAKE_SOURCE_DIR@\CSharpTest\Test.cs" Demo\src\CSharpTest\Test.cs /Y
+
+rem Copy sample binaries
+echo Copy binaries from install directory
+if     ["%CASDEB%"] == [""] xcopy "@CMAKE_RUNTIME_INSTALL_DIRECTORY_RELEASE@" Demo\bin /S /I /Y
+if not ["%CASDEB%"] == [""] xcopy "@CMAKE_RUNTIME_INSTALL_DIRECTORY_DEBUG@" Demo\bin /S /I /Y
+
+cd Demo\bin
+
+rem Copy 3rdparty libraries
+echo Copy 3rdparty libraries
+
+if     ["%CASDEB%"] == [""] set "TBBNAME=tbb12"
+if     ["%CASDEB%"] == [""] set "TBBMALNAME=tbbmalloc"
+if not ["%CASDEB%"] == [""] set "TBBNAME=tbb12_debug"
+if not ["%CASDEB%"] == [""] set "TBBMALNAME=tbbmalloc_debug"
+
+for /D %%i in (
+  freetype.dll
+  %TBBNAME%.dll
+  %TBBMALNAME%.dll
+  FreeImage.dll
+  avcodec-57.dll
+  avformat-57.dll
+  swscale-4.dll
+  avutil-55.dll
+  liblzma.dll
+  tcl86.dll
+  tk86.dll
+  zlib.dll
+  openvr_api.dll
+  msvcp140.dll
+) do (
+  echo Copy "%%i"
+  for /f "delims=" %%F in ('where %%i') do set var=%%F
+  copy "!var!"
+)
+
+rem Copy OpenCASCADE libraries
+set OCCTLibsPath=%CSF_OCCTBinPath:/=\%
+echo Searching OpenCASCADE libraries in "%OCCTLibsPath%" ...
+
+for /D %%i in (
+  TKBin.dll
+  TKBinL.dll
+  TKBinXCAF.dll
+  TKBO.dll
+  TKBool.dll
+  TKBRep.dll
+  TKCAF.dll
+  TKCDF.dll
+  TKD3DHost.dll
+  TKernel.dll
+  TKFeat.dll
+  TKFillet.dll
+  TKG2d.dll
+  TKG3d.dll
+  TKGeomAlgo.dll
+  TKGeomBase.dll
+  TKHLR.dll
+  TKIVtk.dll
+  TKLCAF.dll
+  TKMath.dll
+  TKMesh.dll
+  TKOffset.dll
+  TKOpenGl.dll
+  TKPrim.dll
+  TKRWMesh.dll
+  TKService.dll
+  TKShHealing.dll
+  TKDE.dll
+  TKDESTL.dll
+  TKTObj.dll
+  TKTopAlgo.dll
+  TKV3d.dll
+  TKVCAF.dll
+  TKDEVRML.dll
+  TKXCAF.dll
+  TKDEIGES.dll
+  TKDESTEP.dll
+  TKXSBase.dll
+) do (
+  if ["%%~$OCCTLibsPath:i"] == [""] (
+    echo %%i not found
+  ) else (
+    echo Copy "%%~$OCCTLibsPath:i"
+    copy %%~$OCCTLibsPath:i
+  )
+)
+
+if ["@WRAP_TKDEJT@"] == ["ON"] (
+  rem Copy Products libraries
+  set PRODLibsPath=%CSF_PRODBinPath:/=\%
+  echo Searching Products libraries in "%PRODLibsPath%" ...
+
+  for /D %%i in (
+    TKDEJT.dll
+  ) do (
+    if ["%%~$PRODLibsPath:i"] == [""] (
+      echo %%i not found
+    ) else (
+      echo Copy "%%~$PRODLibsPath:i"
+      copy %%~$PRODLibsPath:i
+    )
+  )
+)
+
+cd ..
+
+:end
+endlocal
